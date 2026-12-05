@@ -1635,7 +1635,7 @@ class DomainToIDNA(Base):
             self.assertEqual(actual, expected)
 
     def test_multiple_tabs_as_separator(self):
-        # Test with multiple tabls as separator.
+        # Test with multiple tables as separator.
         for i in range(len(self.domains)):
             data = (b"0.0.0.0\t\t\t\t\t\t" + self.domains[i]).decode("utf-8")
             expected = "0.0.0.0\t\t\t\t\t\t" + self.expected_domains[i]
