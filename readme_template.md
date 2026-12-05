@@ -476,7 +476,7 @@ following:
 
 On modern versions of Windows (10 and especially 11) not all features of the
 aforementioned batch script work (specifically checking if the current shell has
-administrative priviliges) and therefore a more modern approach is recommended.
+administrative privileges) and therefore a more modern approach is recommended.
 
 The provided `updateHostsWindows.ps1` is a Powershell 5.1 script that does the
 same thing as the batch script, but without the need for the python script, with
