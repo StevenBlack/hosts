@@ -743,3 +743,7 @@ Before you create or respond to any issue, please read our
 [code of conduct](https://github.com/StevenBlack/hosts/blob/master/code_of_conduct.md).
 
 Logo by [@Tobaloidee](https://github.com/Tobaloidee) Thank you!.
+
+## Related MCP server
+
+- [RDAP Domain WHOIS Security MCP](https://mcpstamp.com/free-servers/rdap-domain-whois-security-mcp/) retrieves structured registrar, nameserver, and registration status records for suspicious domains with zero API keys.
