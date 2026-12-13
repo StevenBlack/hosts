@@ -905,11 +905,16 @@ class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
         BaseStdout.tearDown(self)
         BaseMockDir.tearDown(self)
 
-    def remove_dups_and_excl(self, data):
+    def write_post_json(self, folder, filters):
+        with open(os.path.join(folder, "post.json"), "w") as f:
+            json.dump({"filters": filters}, f)
+
+    def remove_dups_and_excl(self, data, final_dir=None):
         merge_file = BytesIO(data.encode("UTF-8"))
+        final_dir = final_dir or self.test_dir
 
         with mock.patch("updateHostsFile.settings", self.settings, create=True):
-            with open(os.path.join(self.test_dir, "hosts"), "w+b") as final_file:
+            with open(os.path.join(final_dir, "hosts"), "w+b") as final_file:
                 remove_dups_and_excl(merge_file, [], final_file)
                 final_file.seek(0)
 
@@ -975,6 +980,27 @@ class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
         ]
 
         self.assertEqual(self.remove_dups_and_excl(data).splitlines(), expected)
+
+    def test_post_json_filters(self):
+        self.write_post_json(self.test_dir, ["example.org"])
+
+        data = "0.0.0.0 example.com\n0.0.0.0 example.org\n"
+        expected = "0.0.0.0 example.com\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+
+    def test_post_json_is_read_from_output_path(self):
+        # The final file is somewhere else with --compress and --minimise
+        final_dir = os.path.join(self.test_dir, "tmp")
+        os.mkdir(final_dir)
+
+        self.write_post_json(self.test_dir, ["example.org"])
+        self.write_post_json(final_dir, ["example.com"])
+
+        data = "0.0.0.0 example.com\n0.0.0.0 example.org\n"
+        expected = "0.0.0.0 example.com\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data, final_dir), expected)
 
     def test_last_line_without_newline(self):
         expected = "0.0.0.0 example.com\n"
