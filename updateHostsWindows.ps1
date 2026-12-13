@@ -111,14 +111,26 @@ $WriteStatus = {
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(`
     [Security.Principal.WindowsBuiltInRole] "Administrator")) {
 
-$argString = ''
-$PSBoundParameters.GetEnumerator() | Foreach-Object {
-  $argString += ' -' + $_.Key + ' ' + $_.Value
-}
+  # The paths and the parameter values end up in a command that runs elevated
+  $quote = {
+    Param([String]$Value)
+    "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Value) + "'"
+  }
+  $argString = ''
+  $PSBoundParameters.GetEnumerator() | Foreach-Object {
+    if ($_.Value -is [Switch]) {
+      if ($_.Value) { $argString += ' -' + $_.Key }
+    } else {
+      $argString += ' -' + $_.Key + ' ' + (&$quote $_.Value)
+    }
+  }
+  $command = 'Set-Location -LiteralPath ' + (&$quote $PWD.ProviderPath) + '; & ' + (&$quote $PSCommandPath) + $argString
+  # Escape double quotes for the command line
+  $command = $command -replace '(\\*)"', '$1$1\"'
   ' Attempting to restart this script as administrator.'
   try {
     Start-Process powershell `
-        -ArgumentList "-NoLogo -NoExit -NoProfile -Command `"Set-Location $PWD`; $PSCommandPath $argString`"" `
+        -ArgumentList "-NoLogo -NoExit -NoProfile -Command `"$command`"" `
         -Verb RunAs `
         -ErrorAction SilentlyContinue
   } catch {
@@ -206,7 +218,7 @@ switch ($Alternate.Length -gt 0) {
 #>
 try {
   " Attempting to get data from`n $hostsUrl."
-  $response = Invoke-WebRequest -Uri $hostsUrl
+  $response = Invoke-WebRequest -Uri $hostsUrl -UseBasicParsing
 } catch {
   &$WriteStatus $(' ' + $_.Exception.Message + "`n") -IsError
   exit 5
