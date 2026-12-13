@@ -42,6 +42,7 @@ def update_hosts_file(*flags):
 
     if subprocess.call([sys.executable, "updateHostsFile.py"] + list(flags)):
         print_failure("Failed to update hosts file")
+        sys.exit(1)
 
 
 def update_readme_file():
@@ -51,6 +52,7 @@ def update_readme_file():
 
     if subprocess.call([sys.executable, "updateReadme.py"]):
         print_failure("Failed to update readme file")
+        sys.exit(1)
 
 
 def recursively_loop_extensions(extension, extensions, current_extensions):
