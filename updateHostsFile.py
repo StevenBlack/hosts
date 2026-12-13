@@ -956,7 +956,8 @@ def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
         os.makedirs(settings["outputpath"])
 
     # analyze any post.json here
-    post_json_path = os.path.join(os.path.dirname(finalfile.name), "post.json")
+    # finalfile is a temporary file with --compress and --minimise
+    post_json_path = path_join_robust(settings["outputpath"], "post.json")
     filters = []
     if os.path.isfile(post_json_path):
         try:
