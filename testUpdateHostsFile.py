@@ -593,13 +593,34 @@ class TestExcludeDomain(Base):
             exclusion_regexes = exclude_domain(
                 domain, exclusion_pattern, exclusion_regexes
             )
-            expected_regex = re.compile(exclusion_pattern + domain)
+            expected_regex = re.compile(exclusion_pattern + re.escape(domain))
 
             expected_regexes.append(expected_regex)
             exp_count += 1
 
         self.assertEqual(len(exclusion_regexes), exp_count)
         self.assertListEqual(exclusion_regexes, expected_regexes)
+
+    def test_exclude_domain_and_subdomains_only(self):
+        exclusion_pattern = get_defaults()["exclusionpattern"]
+        exclusion_regexes = exclude_domain("hulu.com", exclusion_pattern, [])
+
+        for rule in [
+            "0.0.0.0 hulu.com",
+            "0.0.0.0 ads.hulu.com",
+            "0.0.0.0 a.b.hulu.com",
+            "ads.hulu.com",
+        ]:
+            self.assertTrue(matches_exclusions(rule, exclusion_regexes))
+
+        for rule in [
+            "0.0.0.0 nothulu.com",
+            "0.0.0.0 huluxcom.net",
+            "0.0.0.0 hulu.community",
+            "0.0.0.0 hulu.com.example.org",
+            "hulu.com.example.org",
+        ]:
+            self.assertFalse(matches_exclusions(rule, exclusion_regexes))
 
 
 class TestMatchesExclusions(Base):

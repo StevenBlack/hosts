@@ -607,7 +607,7 @@ def exclude_domain(domain, exclusionpattern, exclusionregexes):
     Parameters
     ----------
     domain : str
-        The filename or regex pattern to exclude.
+        The domain to exclude. It is matched literally.
     exclusionpattern : str
         The exclusion pattern with which to create the domain regex.
     exclusionregexes : list
@@ -620,7 +620,7 @@ def exclude_domain(domain, exclusionpattern, exclusionregexes):
         the `domain` input.
     """
 
-    exclusionregex = re.compile(exclusionpattern + domain)
+    exclusionregex = re.compile(exclusionpattern + re.escape(domain))
     exclusionregexes.append(exclusionregex)
 
     return exclusionregexes
@@ -653,7 +653,7 @@ def matches_exclusions(strippedrule, exclusionregexes):
         strippeddpmain = strippedrule
 
     for exclusionRegex in exclusionregexes:
-        if exclusionRegex.search(strippeddpmain):
+        if exclusionRegex.fullmatch(strippeddpmain):
             return True
 
     return False
