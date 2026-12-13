@@ -52,6 +52,9 @@ else:
 # Project Settings
 BASEDIR_PATH = os.path.dirname(os.path.realpath(__file__))
 
+# Seconds to wait for a source to connect or to send data
+REQUEST_TIMEOUT = 30
+
 
 def get_defaults():
     """
@@ -751,7 +754,10 @@ def update_all_sources(sourcedatafilename, hostfilename):
     # The transforms we support
     transformmethods = {"jsonarray": jsonarray}
 
-    allsources = sort_sources(recursive_glob("*", sourcedatafilename))
+    allsources = sort_sources(
+        recursive_glob(settings["datapath"], sourcedatafilename)
+        + recursive_glob(settings["extensionspath"], sourcedatafilename)
+    )
 
     for source in allsources:
         updatefile = open(source, "r", encoding="UTF-8")
@@ -768,7 +774,14 @@ def update_all_sources(sourcedatafilename, hostfilename):
         if updatedata.get("transforms"):
             update_transforms = updatedata["transforms"]
 
-        print("Updating source " + os.path.dirname(source) + " from " + updateurl)
+        sourcedir = os.path.dirname(source)
+
+        print(
+            "Updating source "
+            + os.path.relpath(sourcedir, BASEDIR_PATH)
+            + " from "
+            + updateurl
+        )
 
         try:
             updatedfile = get_file_by_url(updateurl)
@@ -780,10 +793,7 @@ def update_all_sources(sourcedatafilename, hostfilename):
             # get rid of carriage-return symbols
             updatedfile = updatedfile.replace("\r", "")
 
-            hostsfile = open(
-                path_join_robust(BASEDIR_PATH, os.path.dirname(source), hostfilename),
-                "wb",
-            )
+            hostsfile = open(path_join_robust(sourcedir, hostfilename), "wb")
             write_data(hostsfile, updatedfile)
             hostsfile.close()
         except Exception:
@@ -1668,11 +1678,15 @@ def domain_to_idna(line):
                         )
 
                 splited_line[index] = splited_line[index].encode("IDNA").decode("UTF-8")
-            except IndexError:
-                # No hostname field to encode, leave the line as-is.
-                pass
+            except (IndexError, UnicodeError):
+                # No hostname field, or one with an empty or too long label
+                return line
             return separator.join(splited_line)
-        return line.encode("IDNA").decode("UTF-8")
+
+        try:
+            return line.encode("IDNA").decode("UTF-8")
+        except UnicodeError:
+            return line
     return line.encode("UTF-8").decode("UTF-8")
 
 
@@ -1719,8 +1733,11 @@ def get_file_by_url(url, params=None, **kwargs):
         attempted retrieval is unsuccessful.
     """
 
+    kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+
     try:
         req = requests.get(url=url, params=params, **kwargs)
+        req.raise_for_status()
     except requests.exceptions.RequestException:
         print("Error retrieving data from {}".format(url))
         return None

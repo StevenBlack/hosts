@@ -21,6 +21,7 @@ import requests
 
 import updateHostsFile
 from updateHostsFile import (
+    REQUEST_TIMEOUT,
     Colors,
     colorize,
     display_exclusion_options,
@@ -764,6 +765,21 @@ class TestUpdateAllSources(BaseStdout):
         self.source_data_filename = "data.json"
         self.hostfilename = "hosts.txt"
 
+        self.foo = os.path.join(get_defaults()["datapath"], "foo", "data.json")
+        self.bar = os.path.join(get_defaults()["extensionspath"], "bar", "data.json")
+        self.foo_dir = os.path.join("data", "foo")
+        self.bar_dir = os.path.join("extensions", "bar")
+
+        patcher = mock.patch("updateHostsFile.settings", get_defaults(), create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def mock_glob(self, sources):
+        return mock.patch(
+            "updateHostsFile.recursive_glob",
+            side_effect=lambda stem, _: [s for s in sources if s.startswith(stem)],
+        )
+
     @mock.patch("builtins.open")
     @mock.patch("updateHostsFile.recursive_glob", return_value=[])
     def test_no_sources(self, _, mock_open):
@@ -772,32 +788,50 @@ class TestUpdateAllSources(BaseStdout):
 
     @mock.patch("builtins.open", return_value=mock.Mock())
     @mock.patch("json.load", return_value={"url": "example.com"})
-    @mock.patch("updateHostsFile.recursive_glob", return_value=["foo"])
     @mock.patch("updateHostsFile.write_data", return_value=0)
     @mock.patch("updateHostsFile.get_file_by_url", return_value="file_data")
-    def test_one_source(self, mock_get, mock_write, *_):
-        update_all_sources(self.source_data_filename, self.hostfilename)
+    def test_one_source(self, mock_get, mock_write, _, mock_open):
+        with self.mock_glob([self.foo]):
+            update_all_sources(self.source_data_filename, self.hostfilename)
+
         self.assert_called_once(mock_write)
         self.assert_called_once(mock_get)
 
+        # The hosts file is written next to the source data file
+        hostsfile = os.path.join(os.path.dirname(self.foo), self.hostfilename)
+        mock_open.assert_called_with(hostsfile, "wb")
+
         output = sys.stdout.getvalue()
-        expected = "Updating source  from example.com"
+        expected = "Updating source " + self.foo_dir + " from example.com"
 
         self.assertIn(expected, output)
 
+    @mock.patch("updateHostsFile.recursive_glob", return_value=[])
+    def test_only_data_and_extensions_are_searched(self, mock_glob):
+        update_all_sources(self.source_data_filename, self.hostfilename)
+
+        defaults = get_defaults()
+        expected = [
+            mock.call(defaults["datapath"], self.source_data_filename),
+            mock.call(defaults["extensionspath"], self.source_data_filename),
+        ]
+
+        self.assertEqual(mock_glob.call_args_list, expected)
+
     @mock.patch("builtins.open", return_value=mock.Mock())
     @mock.patch("json.load", return_value={"url": "example.com"})
-    @mock.patch("updateHostsFile.recursive_glob", return_value=["foo"])
     @mock.patch("updateHostsFile.write_data", return_value=0)
     @mock.patch("updateHostsFile.get_file_by_url", return_value=Exception("fail"))
     def test_source_fail(self, mock_get, mock_write, *_):
-        update_all_sources(self.source_data_filename, self.hostfilename)
+        with self.mock_glob([self.foo]):
+            update_all_sources(self.source_data_filename, self.hostfilename)
+
         mock_write.assert_not_called()
         self.assert_called_once(mock_get)
 
         output = sys.stdout.getvalue()
         expecteds = [
-            "Updating source  from example.com",
+            "Updating source " + self.foo_dir + " from example.com",
             "Error in updating source:  example.com",
         ]
         for expected in expecteds:
@@ -807,13 +841,14 @@ class TestUpdateAllSources(BaseStdout):
     @mock.patch(
         "json.load", side_effect=[{"url": "example.com"}, {"url": "example2.com"}]
     )
-    @mock.patch("updateHostsFile.recursive_glob", return_value=["foo", "bar"])
     @mock.patch("updateHostsFile.write_data", return_value=0)
     @mock.patch(
         "updateHostsFile.get_file_by_url", side_effect=[Exception("fail"), "file_data"]
     )
     def test_sources_fail_succeed(self, mock_get, mock_write, *_):
-        update_all_sources(self.source_data_filename, self.hostfilename)
+        with self.mock_glob([self.foo, self.bar]):
+            update_all_sources(self.source_data_filename, self.hostfilename)
+
         self.assert_called_once(mock_write)
 
         get_calls = [mock.call("example.com"), mock.call("example2.com")]
@@ -821,9 +856,9 @@ class TestUpdateAllSources(BaseStdout):
 
         output = sys.stdout.getvalue()
         expecteds = [
-            "Updating source  from example.com",
+            "Updating source " + self.foo_dir + " from example.com",
             "Error in updating source:  example.com",
-            "Updating source  from example2.com",
+            "Updating source " + self.bar_dir + " from example2.com",
         ]
         for expected in expecteds:
             self.assertIn(expected, output)
@@ -1719,24 +1754,59 @@ class DomainToIDNA(Base):
 
             self.assertEqual(actual, expected)
 
+    def test_label_that_cannot_be_encoded(self):
+        # An empty label and a label longer than 63 characters
+        for domain in ["example..com", "a" * 64 + ".com"]:
+            for data in [
+                domain,
+                "0.0.0.0 " + domain,
+                "0.0.0.0\t" + domain,
+                "0.0.0.0 " + domain + " # Hello World",
+            ]:
+                actual = domain_to_idna(data)
+
+                self.assertEqual(actual, data)
+
 
 class GetFileByUrl(BaseStdout):
     def test_basic(self):
         raw_resp_content = "hello, ".encode("ascii") + "world".encode("utf-8")
         resp_obj = requests.Response()
-        resp_obj.__setstate__({"_content": raw_resp_content})
+        resp_obj.__setstate__({"_content": raw_resp_content, "status_code": 200})
 
         expected = "hello, world"
 
-        with mock.patch("requests.get", return_value=resp_obj):
+        with mock.patch("requests.get", return_value=resp_obj) as mock_get:
             actual = get_file_by_url("www.test-url.com")
 
         self.assertEqual(expected, actual)
+        mock_get.assert_called_once_with(
+            url="www.test-url.com", params=None, timeout=REQUEST_TIMEOUT
+        )
+
+    def test_http_error(self):
+        test_url = "www.test-url.com"
+
+        for status_code in [403, 404, 500, 503]:
+            resp_obj = requests.Response()
+            resp_obj.__setstate__(
+                {"_content": b"<html>error page</html>", "status_code": status_code}
+            )
+
+            with mock.patch("requests.get", return_value=resp_obj):
+                return_value = get_file_by_url(test_url)
+
+            self.assertIsNone(return_value)
+
+        printed_output = sys.stdout.getvalue()
+        self.assertEqual(
+            printed_output, "Error retrieving data from {}\n".format(test_url) * 4
+        )
 
     def test_with_idna(self):
         raw_resp_content = b"www.huala\xc3\xb1e.cl"
         resp_obj = requests.Response()
-        resp_obj.__setstate__({"_content": raw_resp_content})
+        resp_obj.__setstate__({"_content": raw_resp_content, "status_code": 200})
 
         expected = "www.xn--hualae-0wa.cl"
 
