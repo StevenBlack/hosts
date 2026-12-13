@@ -43,8 +43,6 @@ except ImportError:
 # Syntactic sugar for "sudo" command in UNIX / Linux
 if platform.system() == "OpenBSD":
     SUDO = ["/usr/bin/doas"]
-elif platform.system() == "Windows":
-    SUDO = ["powershell", "Start-Process", "powershell", "-Verb", "runAs"]
 else:
     SUDO = ["/usr/bin/env", "sudo"]
 
@@ -1468,14 +1466,70 @@ def move_hosts_file_into_place(finalfile):
         print(
             f"Replacing {target_file} requires root privileges. You might need to enter your password."
         )
+        if platform.system() == "Windows":
+            command = windows_copy_command(filename, target_file)
+        else:
+            command = SUDO + ["cp", filename, target_file]
+
         try:
-            subprocess.run(SUDO + ["cp", filename, target_file], check=True)
+            subprocess.run(command, check=True)
             return True
         except subprocess.CalledProcessError:
             print_failure(f"Replacing {target_file} failed.")
             return False
 
     return False
+
+
+def powershell_quote(value):
+    """
+    Quote a string for use in a PowerShell command.
+
+    Parameters
+    ----------
+    value : str
+        The string to quote.
+
+    Returns
+    -------
+    quoted : str
+        The string as a PowerShell single-quoted literal.
+    """
+
+    # PowerShell also takes these typographic quotes as a single quote
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", value) + "'"
+
+
+def windows_copy_command(source, target):
+    """
+    Build the command that copies a file with administrator privileges
+    on Windows.
+
+    Parameters
+    ----------
+    source : str
+        The path of the file to copy.
+    target : str
+        The path to copy the file to.
+
+    Returns
+    -------
+    command : list
+        The command to pass to subprocess.
+    """
+
+    copy = "Copy-Item -LiteralPath {} -Destination {} -Force -ErrorAction Stop".format(
+        powershell_quote(source), powershell_quote(target)
+    )
+    # A Windows path can't have a double quote in it
+    arguments = '-NoProfile -Command "{}"'.format(copy)
+    elevate = (
+        "$p = Start-Process powershell -Verb RunAs -Wait -PassThru"
+        " -WindowStyle Hidden -ArgumentList {};"
+        " if (-not $p) {{ exit 1 }}; exit $p.ExitCode"
+    ).format(powershell_quote(arguments))
+
+    return ["powershell", "-NoProfile", "-Command", elevate]
 
 
 def flush_dns_cache():
