@@ -921,6 +921,10 @@ def minimise_file(inputfile, targetip, outputfile):
     inputfile.close()
 
 
+# C0 and C1 control characters except tab and newline, line and paragraph separators
+CONTROL_CHARS_REGEX = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029]")
+
+
 def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
     """
     Remove duplicates and remove hosts that we are excluding.
@@ -972,6 +976,9 @@ def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
         # Explicit encoding
         line = line.decode("UTF-8")
 
+        # Other parsers may read these as line breaks
+        line = CONTROL_CHARS_REGEX.sub(" ", line)
+
         # Apply post.json filters
         if filters and any(f in line for f in filters):
             continue
@@ -982,8 +989,9 @@ def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
         # see gh-271: trim trailing whitespace, periods
         line = line.rstrip(" .")
 
-        # Testing the first character doesn't require startswith
-        if line[0] == "#" or re.match(r"^\s*$", line[0]):
+        # Rules with leading whitespace must be normalized too
+        stripped = line.strip()
+        if not stripped or stripped[0] == "#":
             write_data(finalfile, line)
             continue
         if "::1" in line:
