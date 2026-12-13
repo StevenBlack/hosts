@@ -35,6 +35,7 @@ from updateHostsFile import (
     move_hosts_file_into_place,
     normalize_rule,
     path_join_robust,
+    powershell_quote,
     print_failure,
     print_success,
     prompt_for_exclusions,
@@ -50,6 +51,7 @@ from updateHostsFile import (
     update_all_sources,
     update_readme_data,
     update_sources_data,
+    windows_copy_command,
     write_data,
     write_opening_header,
 )
@@ -1415,6 +1417,48 @@ class TestMoveHostsFile(BaseStdout):
             expected = "does not exist."
             output = sys.stdout.getvalue()
             self.assertIn(expected, output)
+
+    @mock.patch("subprocess.run")
+    @mock.patch("platform.system", return_value="Windows")
+    @mock.patch.dict(os.environ, {"SystemRoot": "C:\\Windows", "IN_CONTAINER": ""})
+    def test_move_hosts_windows_copy(self, _, mock_run):
+        with tempfile.TemporaryDirectory() as test_dir:
+            hosts_path = os.path.join(test_dir, "hosts")
+
+            with open(hosts_path, "w") as hosts_file:
+                moved = move_hosts_file_into_place(hosts_file)
+
+        self.assertTrue(moved)
+        self.assert_called_once(mock_run)
+
+        command = mock_run.call_args[0][0]
+        self.assertEqual(command[:3], ["powershell", "-NoProfile", "-Command"])
+        self.assertIn(hosts_path, command[3])
+        self.assertEqual(mock_run.call_args[1], {"check": True})
+
+
+class TestWindowsCopyCommand(Base):
+    def test_powershell_quote(self):
+        for value, expected in [
+            ("C:\\my repo\\hosts", "'C:\\my repo\\hosts'"),
+            ("$(foo); bar & baz", "'$(foo); bar & baz'"),
+            ("it's", "'it''s'"),
+            ("it\u2019s", "'it\u2019\u2019s'"),
+        ]:
+            self.assertEqual(powershell_quote(value), expected)
+
+    def test_windows_copy_command(self):
+        source = "C:\\my repo\\hosts"
+        target = "C:\\Windows\\system32\\drivers\\etc\\hosts"
+        command = windows_copy_command(source, target)
+
+        self.assertEqual(command[:3], ["powershell", "-NoProfile", "-Command"])
+        self.assertIn("-Verb RunAs", command[3])
+        self.assertIn("if (-not $p) { exit 1 }", command[3])
+        self.assertIn(
+            "Copy-Item -LiteralPath ''{}'' -Destination ''{}''".format(source, target),
+            command[3],
+        )
 
 
 class TestFlushDnsCache(BaseStdout):
