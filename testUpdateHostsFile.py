@@ -43,6 +43,7 @@ from updateHostsFile import (
     prompt_for_update,
     query_yes_no,
     recursive_glob,
+    remove_dups_and_excl,
     remove_old_hosts_file,
     sort_sources,
     strip_rule,
@@ -833,6 +834,99 @@ class TestUpdateAllSources(BaseStdout):
 
 
 # File Logic
+class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
+    def setUp(self):
+        BaseStdout.setUp(self)
+        BaseMockDir.setUp(self)
+
+        self.settings = get_defaults()
+        self.settings["outputpath"] = self.test_dir
+        self.settings["whitelistfile"] = os.path.join(self.test_dir, "whitelist")
+
+    def tearDown(self):
+        BaseStdout.tearDown(self)
+        BaseMockDir.tearDown(self)
+
+    def remove_dups_and_excl(self, data):
+        merge_file = BytesIO(data.encode("UTF-8"))
+
+        with mock.patch("updateHostsFile.settings", self.settings, create=True):
+            with open(os.path.join(self.test_dir, "hosts"), "w+b") as final_file:
+                remove_dups_and_excl(merge_file, [], final_file)
+                final_file.seek(0)
+
+                return final_file.read().decode("UTF-8")
+
+    def test_rules_are_normalized(self):
+        data = "127.0.0.1 example.com\n1.2.3.4\texample.org\n"
+        expected = "0.0.0.0 example.com\n0.0.0.0 example.org\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+        self.assertEqual(self.settings["numberofrules"], 2)
+
+    def test_duplicates_are_removed(self):
+        data = "0.0.0.0 example.com\n0.0.0.0 example.org\n0.0.0.0 example.com\n"
+        expected = "0.0.0.0 example.com\n0.0.0.0 example.org\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+        self.assertEqual(self.settings["numberofrules"], 2)
+
+    def test_comments_and_blank_lines_are_kept(self):
+        data = "# comment\n\n  # indented comment\n \n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), data)
+        self.assertEqual(self.settings["numberofrules"], 0)
+
+    def test_leading_whitespace_is_normalized(self):
+        data = (
+            " 1.2.3.4 example.com\n"
+            "\t1.2.3.4 example.org\n"
+            " \t 1.2.3.4 example.net\n"
+            "\u00a01.2.3.4 example.edu\n"
+        )
+        expected = (
+            "0.0.0.0 example.com\n"
+            "0.0.0.0 example.org\n"
+            "0.0.0.0 example.net\n"
+            "0.0.0.0 example.edu\n"
+        )
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+        self.assertEqual(self.settings["numberofrules"], 4)
+
+    def test_leading_whitespace_is_whitelisted(self):
+        self.settings["exclusions"] = ["example.com"]
+
+        data = " 1.2.3.4 example.com\n 1.2.3.4 example.org\n"
+        expected = "0.0.0.0 example.org\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+
+    def test_control_chars_do_not_split_lines(self):
+        data = (
+            "# comment\x0c1.2.3.4 example.com\n"
+            "# comment\u20281.2.3.4 example.org\n"
+            "# comment\x851.2.3.4 example.net\n"
+            "0.0.0.0 example.edu #comment\x0b1.2.3.4 example.io\n"
+        )
+        expected = [
+            "# comment 1.2.3.4 example.com",
+            "# comment 1.2.3.4 example.org",
+            "# comment 1.2.3.4 example.net",
+            "0.0.0.0 example.edu #comment 1.2.3.4 example.io",
+        ]
+
+        self.assertEqual(self.remove_dups_and_excl(data).splitlines(), expected)
+
+    def test_last_line_without_newline(self):
+        expected = "0.0.0.0 example.com\n"
+
+        for last_line in ["", "  ", "..."]:
+            actual = self.remove_dups_and_excl(expected + last_line)
+
+            self.assertEqual(actual, expected)
+
+
 class TestNormalizeRule(BaseStdout):
     def test_no_match(self):
         kwargs = dict(targetip="0.0.0.0", keep_domain_comments=False)
