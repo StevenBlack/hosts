@@ -3,7 +3,7 @@
   runCommandLocal,
 }:
 let
-  toUnboundConf = ''awk 'NF == 2 && $1 == "0.0.0.0" && $2 != "0.0.0.0" { printf "local-zone: \"%s\" always_nxdomain\n", $2 }'\'';
+  toUnboundConf = ''awk '$1 == "0.0.0.0" && $2 != "0.0.0.0" && (NF == 2 || $3 ~ /^#/) { printf "local-zone: \"%s\" always_nxdomain\n", $2 }'\'';
 in
 runCommandLocal "stevenblack-hosts-unbound"
   {
