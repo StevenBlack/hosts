@@ -288,30 +288,37 @@ def main():
     mergefile = create_initial_file(
         nounifiedhosts=nounifiedhosts,
     )
-    remove_old_hosts_file(settings["outputpath"], "hosts", settings["backup"])
-    with open(path_join_robust(settings["outputpath"], "hosts"), "w+b") as finalfile:
+    # The old hosts file is only replaced once the new one is complete
+    with tempfile.TemporaryFile() as newfile:
         if settings["compress"] or settings["minimise"]:
             with tempfile.NamedTemporaryFile() as tmpfile:
                 remove_dups_and_excl(mergefile, exclusionregexes, tmpfile)
                 if settings["compress"]:
-                    compress_file(tmpfile, settings["targetip"], finalfile)
+                    compress_file(tmpfile, settings["targetip"], newfile)
                 else:
-                    minimise_file(tmpfile, settings["targetip"], finalfile)
+                    minimise_file(tmpfile, settings["targetip"], newfile)
         else:
-            remove_dups_and_excl(mergefile, exclusionregexes, finalfile)
+            remove_dups_and_excl(mergefile, exclusionregexes, newfile)
 
         numberofrules = settings["numberofrules"]
         outputsubfolder = settings["outputsubfolder"]
         skipstatichosts = settings["skipstatichosts"]
 
         write_opening_header(
-            finalfile,
+            newfile,
             extensions=extensions,
             numberofrules=numberofrules,
             outputsubfolder=outputsubfolder,
             skipstatichosts=skipstatichosts,
             nounifiedhosts=nounifiedhosts,
         )
+
+        remove_old_hosts_file(settings["outputpath"], "hosts", settings["backup"])
+        with open(
+            path_join_robust(settings["outputpath"], "hosts"), "w+b"
+        ) as finalfile:
+            newfile.seek(0)
+            shutil.copyfileobj(newfile, finalfile)
 
     if not settings["nogendata"]:
         update_readme_data(
@@ -1417,8 +1424,10 @@ def update_readme_data(readme_file, **readme_updates):
             # Windows compatibility: #1166
             readme_data[denomination]["location"] = data["location"].replace("\\", "/")
 
+    readme_json = json.dumps(readme_data)
+
     with open(readme_file, "w") as f:
-        json.dump(readme_data, f)
+        f.write(readme_json)
 
 
 def move_hosts_file_into_place(finalfile):
