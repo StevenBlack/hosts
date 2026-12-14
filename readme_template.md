@@ -13,7 +13,10 @@ sources can be found in the `hosts/data/` directory.
 
 ---
 
-![Logo](https://raw.githubusercontent.com/StevenBlack/hosts/master/.github/logo.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/StevenBlack/hosts/master/.github/logo-dark.png">
+  <img alt="Logo" src="https://raw.githubusercontent.com/StevenBlack/hosts/master/.github/logo.png">
+</picture>
 
 [![latest release](https://img.shields.io/github/release/StevenBlack/hosts)](https://github.com/StevenBlack/hosts/releases)
 [![license](https://img.shields.io/github/license/StevenBlack/hosts)](https://github.com/StevenBlack/hosts/blob/master/license.txt)
