@@ -176,9 +176,12 @@ if ($Restore){
 ╚════════════════════════════╝
 #>
 if (-not ($OutFile)){
-  switch ($NoBackup){
-    $true { " No backup will be created." }
-    default {
+  if ($NoBackup) {
+    " No backup will be created."
+  } elseif (Test-Path -Path $hostsSkeleton -PathType Leaf) {
+    # The first backup is the original hosts file
+    " Keeping the existing backup at $hostsSkeleton."
+  } else {
     " Attempting to create a back up of $hostsFile."
       try {
         Copy-Item -Path $hostsFile -Destination $hostsSkeleton -ErrorAction Stop
@@ -198,8 +201,6 @@ if (-not ($OutFile)){
           exit 4
         }
       }
-      
-    }
   }
 }
 <#
