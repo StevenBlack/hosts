@@ -218,6 +218,8 @@ switch ($Alternate.Length -gt 0) {
 #>
 try {
   " Attempting to get data from`n $hostsUrl."
+  # The progress bar makes the download several times slower
+  $ProgressPreference = 'SilentlyContinue'
   $response = Invoke-WebRequest -Uri $hostsUrl -UseBasicParsing
 } catch {
   &$WriteStatus $(' ' + $_.Exception.Message + "`n") -IsError
