@@ -794,6 +794,9 @@ def update_all_sources(sourcedatafilename, hostfilename):
         try:
             updatedfile = get_file_by_url(updateurl)
 
+            if updatedfile is None:
+                raise ValueError("the download failed")
+
             # spin the transforms as required
             for transform in update_transforms:
                 updatedfile = transformmethods[transform](updatedfile)
@@ -801,11 +804,18 @@ def update_all_sources(sourcedatafilename, hostfilename):
             # get rid of carriage-return symbols
             updatedfile = updatedfile.replace("\r", "")
 
+            # An empty answer must not wipe the rules we already have
+            if not any(
+                line.strip() and not line.lstrip().startswith("#")
+                for line in updatedfile.split("\n")
+            ):
+                raise ValueError("the downloaded file has no rules")
+
             hostsfile = open(path_join_robust(sourcedir, hostfilename), "wb")
             write_data(hostsfile, updatedfile)
             hostsfile.close()
-        except Exception:
-            print("Error in updating source: ", updateurl)
+        except Exception as error:
+            print("Error in updating source: ", updateurl, "-", error)
 
 
 # End Update Logic

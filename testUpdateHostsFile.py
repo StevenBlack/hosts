@@ -863,6 +863,26 @@ class TestUpdateAllSources(BaseStdout):
             self.assertIn(expected, output)
 
     @mock.patch("builtins.open", return_value=mock.Mock())
+    @mock.patch("json.load", return_value={"url": "example.com"})
+    @mock.patch("updateHostsFile.write_data", return_value=0)
+    def test_source_is_kept(self, mock_write, *_):
+        for file_data, reason in [
+            (None, "the download failed"),
+            ("", "the downloaded file has no rules"),
+            ("# comment\n\n \n# 0.0.0.0 example.org\n", "the downloaded file has no rules"),
+        ]:
+            with mock.patch("updateHostsFile.get_file_by_url", return_value=file_data):
+                with self.mock_glob([self.foo]):
+                    update_all_sources(self.source_data_filename, self.hostfilename)
+
+            mock_write.assert_not_called()
+
+            output = sys.stdout.getvalue()
+            sys.stdout = StringIO()
+
+            self.assertIn("Error in updating source:  example.com - " + reason, output)
+
+    @mock.patch("builtins.open", return_value=mock.Mock())
     @mock.patch(
         "json.load", side_effect=[{"url": "example.com"}, {"url": "example2.com"}]
     )
