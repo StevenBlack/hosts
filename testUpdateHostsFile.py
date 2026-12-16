@@ -1039,6 +1039,26 @@ class TestNormalizeRule(BaseStdout):
             expected = "==>" + rule + "<=="
             self.assertIn(expected, output)
 
+    def test_ip_addresses(self):
+        kwargs = dict(targetip="0.0.0.0", keep_domain_comments=False)
+
+        for rule in [
+            "127.0.0.1 example.com",
+            "::1 example.com",
+            "fe80::1%lo0 example.com",
+            "2001:db8::1 example.com",
+        ]:
+            expected = ("example.com", "0.0.0.0 example.com\n")
+            self.assertEqual(normalize_rule(rule, **kwargs), expected)
+
+        for rule in [
+            "0.0.0.0 1.2.3.4",
+            "0.0.0.0 ::1",
+            "0.0.0.0 2001:db8::1",
+            "0.0.0.0 fe80::1%lo0",
+        ]:
+            self.assertEqual(normalize_rule(rule, **kwargs), (None, None))
+
     def test_mixed_cases(self):
         for rule, expected_target in (
             ("tWiTTer.cOM", "twitter.com"),

@@ -1123,6 +1123,10 @@ def normalize_rule(rule, targetip, keep_domain_comments):
             Whether the dataset is an IP.
         """
 
+        # Skip the slow parsing for anything that can't be an address
+        if ":" not in dataset and not dataset.replace(".", "").isdigit():
+            return False
+
         try:
             _ = ipaddress.ip_address(dataset)
             return True
