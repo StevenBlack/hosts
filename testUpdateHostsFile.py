@@ -2152,6 +2152,13 @@ class TestQueryYesOrNo(BaseStdout):
 
             self.assertIn(expected, output)
 
+    @mock.patch("updateHostsFile.input", side_effect=EOFError)
+    def test_no_input(self, _):
+        for default in [None, "yes", "no"]:
+            self.assertRaises(SystemExit, query_yes_no, "?", default)
+
+        self.assertIn("use --auto", sys.stdout.getvalue())
+
     @mock.patch("updateHostsFile.input", side_effect=([""] * 2))
     def test_use_valid_default(self, _):
         for valid_default in ["yes", "no"]:

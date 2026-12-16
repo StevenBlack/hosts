@@ -1887,7 +1887,12 @@ def query_yes_no(question, default="yes"):
     while not reply:
         sys.stdout.write(colorize(question, Colors.PROMPT) + prompt)
 
-        choice = input().lower()
+        try:
+            choice = input().lower()
+        except EOFError:
+            print_failure("\nNo input to read the answer from, use --auto to skip the prompts.")
+            sys.exit(1)
+
         reply = None
 
         if default and not choice:
