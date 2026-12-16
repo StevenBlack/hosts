@@ -24,6 +24,7 @@ from updateHostsFile import (
     REQUEST_TIMEOUT,
     Colors,
     colorize,
+    create_initial_file,
     display_exclusion_options,
     domain_to_idna,
     exclude_domain,
@@ -892,6 +893,42 @@ class TestUpdateAllSources(BaseStdout):
 
 
 # File Logic
+class TestCreateInitialFile(BaseMockDir):
+    def write_file(self, content, *paths):
+        path = os.path.join(self.test_dir, *paths)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+
+        with open(path, "wb") as f:
+            f.write(content)
+
+    def test_utf8_files(self):
+        settings = get_defaults()
+        settings["datapath"] = os.path.join(self.test_dir, "data")
+        settings["extensionspath"] = os.path.join(self.test_dir, "extensions")
+        settings["extensions"] = ["foo"]
+        settings["blacklistfile"] = os.path.join(self.test_dir, "blacklist")
+
+        self.write_file(b"# data caf\xc3\xa9\n", "data", "bar", "hosts")
+        self.write_file(b"# extension caf\xc3\xa9\n", "extensions", "foo", "hosts")
+        self.write_file(b"\xef\xbb\xbf# blacklist caf\xc3\xa9\n", "blacklist")
+
+        with mock.patch("updateHostsFile.settings", settings, create=True):
+            merge_file = create_initial_file(nounifiedhosts=False)
+
+        merge_file.seek(0)
+        contents = merge_file.read().decode("UTF-8")
+        merge_file.close()
+
+        for expected in [
+            "# data caf\u00e9\n",
+            "# extension caf\u00e9\n",
+            "# blacklist caf\u00e9\n",
+        ]:
+            self.assertIn(expected, contents)
+
+        self.assertNotIn("\ufeff", contents)
+
+
 class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
     def setUp(self):
         BaseStdout.setUp(self)
@@ -980,6 +1017,15 @@ class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
         ]
 
         self.assertEqual(self.remove_dups_and_excl(data).splitlines(), expected)
+
+    def test_whitelist_with_bom(self):
+        with open(self.settings["whitelistfile"], "wb") as f:
+            f.write(b"\xef\xbb\xbfexample.com\n# caf\xc3\xa9\n")
+
+        data = "0.0.0.0 example.com\n0.0.0.0 example.org\n"
+        expected = "0.0.0.0 example.org\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
 
     def test_post_json_filters(self):
         self.write_post_json(self.test_dir, ["example.org"])
@@ -1434,6 +1480,22 @@ class TestWriteOpeningHeader(BaseMockDir):
             "127.0.1.1",
         ):
             self.assertNotIn(expected, contents)
+
+    def test_preamble_with_bom(self):
+        with open(os.path.join(self.test_dir, "myhosts"), "wb") as f:
+            f.write(b"\xef\xbb\xbf# caf\xc3\xa9\n")
+
+        kwargs = dict(
+            extensions="", outputsubfolder="", numberofrules=5, skipstatichosts=True, nounifiedhosts=False
+        )
+
+        with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
+            write_opening_header(self.final_file, **kwargs)
+
+        contents = self.final_file.getvalue().decode("UTF-8")
+
+        self.assertIn("# caf\u00e9\n", contents)
+        self.assertNotIn("\ufeff", contents)
 
     def test_preamble_exists(self):
         self._check_preamble(True)

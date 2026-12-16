@@ -53,6 +53,9 @@ BASEDIR_PATH = os.path.dirname(os.path.realpath(__file__))
 # Seconds to wait for a source to connect or to send data
 REQUEST_TIMEOUT = 30
 
+# UTF-8 with an optional BOM, for the files users edit by hand
+USER_FILE_ENCODING = "utf-8-sig"
+
 
 def get_defaults():
     """
@@ -713,7 +716,7 @@ def update_sources_data(sourcesdata, **sourcesparams):
         for updatefile_path in sort_sources(
             recursive_glob(sourcedir, sourcedatafilename)
         ):
-            updatefile = open(updatefile_path, "r")
+            updatefile = open(updatefile_path, "r", encoding="UTF-8")
             try:
                 updatedata = json.load(updatefile)
                 sourcesdata.append(updatedata)
@@ -843,13 +846,13 @@ def create_initial_file(**initial_file_params):
                 settings["hostfilename"],
             )
         ):
-            with open(filename, "r") as curFile:
+            with open(filename, "r", encoding="UTF-8") as curFile:
                 write_data(mergefile, curFile.read())
 
     maybe_copy_example_file(settings["blacklistfile"])
 
     if os.path.isfile(settings["blacklistfile"]):
-        with open(settings["blacklistfile"], "r") as curFile:
+        with open(settings["blacklistfile"], "r", encoding=USER_FILE_ENCODING) as curFile:
             write_data(mergefile, curFile.read())
 
     return mergefile
@@ -953,7 +956,7 @@ def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
     maybe_copy_example_file(settings["whitelistfile"])
 
     if os.path.isfile(settings["whitelistfile"]):
-        with open(settings["whitelistfile"], "r") as ins:
+        with open(settings["whitelistfile"], "r", encoding=USER_FILE_ENCODING) as ins:
             for line in ins:
                 line = line.strip(" \t\n\r")
                 if line and not line.startswith("#"):
@@ -1377,7 +1380,7 @@ def write_opening_header(finalfile, **headerparams):
     maybe_copy_example_file(preamble)
 
     if os.path.isfile(preamble):
-        with open(preamble, "r") as f:
+        with open(preamble, "r", encoding=USER_FILE_ENCODING) as f:
             write_data(finalfile, f.read())
 
     finalfile.write(file_contents)
@@ -1472,10 +1475,11 @@ def move_hosts_file_into_place(finalfile):
         # This requires running the container user as root, as is the default.
         print(f"Running in container, so we will replace the content of {target_file}.")
         try:
-            with open(target_file, "w") as target_stream:
-                with open(filename, "r") as source_stream:
-                    source = source_stream.read()
-                    target_stream.write(source)
+            with open(filename, "rb") as source_stream:
+                source = source_stream.read()
+
+            with open(target_file, "wb") as target_stream:
+                target_stream.write(source)
             return True
         except Exception:
             print_failure(f"Replacing content of {target_file} failed.")
