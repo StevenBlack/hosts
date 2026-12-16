@@ -51,6 +51,13 @@ if not exist "%WINDIR%\System32\drivers\etc\hosts.skel" (
 :: Update hosts file
 py updateHostsFile.py --auto --minimise %*
 
+:: Keep the current hosts file if the update failed
+if %ERRORLEVEL% neq 0 (
+  echo Updating the hosts file failed.
+  pause
+  exit /b 1
+)
+
 :: Copy over the new hosts file in-place
 copy /y /v hosts "%WINDIR%\System32\drivers\etc\"
 
