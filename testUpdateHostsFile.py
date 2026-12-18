@@ -19,7 +19,6 @@ from io import BytesIO, StringIO
 
 import requests
 
-import updateHostsFile
 from updateHostsFile import (
     REQUEST_TIMEOUT,
     Colors,
@@ -105,8 +104,7 @@ class BaseMockDir(Base):
 # Project Settings
 class TestGetDefaults(Base):
     def test_get_defaults(self):
-        with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-            updateHostsFile.BASEDIR_PATH = "foo"
+        with mock.patch("updateHostsFile.BASEDIR_PATH", "foo"):
             actual = get_defaults()
             expected = {
                 "numberofrules": 0,
@@ -227,8 +225,7 @@ class TestPromptForUpdate(BaseStdout, BaseMockDir):
         hostsfile = os.path.join(self.test_dir, "hosts")
         hosts_data = "This data should not be overwritten"
 
-        with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-            updateHostsFile.BASEDIR_PATH = self.test_dir
+        with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
 
             with open(hostsfile, "w") as f:
                 f.write(hosts_data)
@@ -251,8 +248,7 @@ class TestPromptForUpdate(BaseStdout, BaseMockDir):
     def test_no_freshen_new_file(self):
         hostsfile = os.path.join(self.test_dir, "hosts")
 
-        with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-            updateHostsFile.BASEDIR_PATH = self.test_dir
+        with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
 
             dir_count = self.dir_count
             prompt_for_update(freshen=False, updateauto=False)
@@ -273,8 +269,7 @@ class TestPromptForUpdate(BaseStdout, BaseMockDir):
         for exc in (IOError, OSError):
             mock_open.side_effect = exc("failed open")
 
-            with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-                updateHostsFile.BASEDIR_PATH = self.test_dir
+            with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
                 prompt_for_update(freshen=False, updateauto=False)
 
                 output = sys.stdout.getvalue()
@@ -291,8 +286,7 @@ class TestPromptForUpdate(BaseStdout, BaseMockDir):
         hostsfile = os.path.join(self.test_dir, "hosts")
         hosts_data = "This data should not be overwritten"
 
-        with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-            updateHostsFile.BASEDIR_PATH = self.test_dir
+        with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
 
             with open(hostsfile, "w") as f:
                 f.write(hosts_data)
@@ -319,8 +313,7 @@ class TestPromptForUpdate(BaseStdout, BaseMockDir):
         hostsfile = os.path.join(self.test_dir, "hosts")
         hosts_data = "This data should not be overwritten"
 
-        with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-            updateHostsFile.BASEDIR_PATH = self.test_dir
+        with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
 
             with open(hostsfile, "w") as f:
                 f.write(hosts_data)
@@ -1473,8 +1466,7 @@ class TestWriteOpeningHeader(BaseMockDir):
             extensions="", outputsubfolder="", numberofrules=5, skipstatichosts=True, nounifiedhosts=False
         )
 
-        with self.mock_property("updateHostsFile.BASEDIR_PATH"):
-            updateHostsFile.BASEDIR_PATH = self.test_dir
+        with mock.patch("updateHostsFile.BASEDIR_PATH", self.test_dir):
             write_opening_header(self.final_file, **kwargs)
 
         contents = self.final_file.getvalue()
