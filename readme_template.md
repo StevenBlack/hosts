@@ -1,7 +1,9 @@
 > [!IMPORTANT]
 > **Cloning this repository can take a long time!**
-> You probably just want to start with the latest version, not its whole history since 2018.
-> **Therefore** you probably want to use `git clone --depth 1 ...` to save significant time.
+> You probably don't need every old version of the hosts files since 2018.
+> **Therefore** you probably want to use `git clone --filter=blob:none ...` to save significant time.
+> It only downloads old file contents when you need them, and all branches still work.
+> If your git version doesn't support `--filter`, use `git clone --depth 1 ...` instead.
 
 
 > [!NOTE]
