@@ -214,6 +214,24 @@ class TestSortSources(Base):
 
         self.assertEqual(actual, expected)
 
+    def test_clone_folder_ignored(self):
+        # The folder the repository was cloned into doesn't count
+        basedir = os.path.join(os.sep, "src", "StevenBlack", "hosts")
+        given = [
+            os.path.join(basedir, "data", name, "update.json")
+            for name in ["yoyo.org", "StevenBlack", "adaway.org", "tiuxo"]
+        ]
+
+        expected = [
+            os.path.join(basedir, "data", name, "update.json")
+            for name in ["StevenBlack", "adaway.org", "tiuxo", "yoyo.org"]
+        ]
+
+        with mock.patch("updateHostsFile.BASEDIR_PATH", basedir):
+            actual = sort_sources(given)
+
+        self.assertEqual(actual, expected)
+
 
 # Prompt the User
 class TestPromptForUpdate(BaseStdout, BaseMockDir):

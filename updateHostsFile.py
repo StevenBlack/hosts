@@ -512,18 +512,21 @@ def sort_sources(sources):
         The sources to sort.
     """
 
+    def is_stevenblack(source):
+        # Only look below the repository folder: the folder it was cloned
+        # into (e.g. ~/src/StevenBlack/hosts) must not count.
+        if source.startswith(BASEDIR_PATH + os.sep):
+            source = source[len(BASEDIR_PATH) :]
+        return "stevenblack" in source.lower()
+
     result = sorted(
         sources.copy(),
         key=lambda x: x.lower().replace("-", "").replace("_", "").replace(" ", ""),
     )
 
     # Steven Black's repositories/files/lists should be on top!
-    stevenblackpositions = [
-        x for x, y in enumerate(result) if "stevenblack" in y.lower()
-    ]
-
-    for index in stevenblackpositions:
-        result.insert(0, result.pop(index))
+    # The sort is stable, so the alphabetical order is kept otherwise.
+    result.sort(key=lambda x: not is_stevenblack(x))
 
     return result
 
