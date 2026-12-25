@@ -620,6 +620,23 @@ class TestExcludeDomain(Base):
         ]:
             self.assertFalse(matches_exclusions(rule, exclusion_regexes))
 
+    def test_exclude_domain_is_case_insensitive(self):
+        exclusion_pattern = get_defaults()["exclusionpattern"]
+
+        for domain in ["hulu.com", "Hulu.COM"]:
+            exclusion_regexes = exclude_domain(domain, exclusion_pattern, [])
+
+            for rule in [
+                "0.0.0.0 Hulu.com",
+                "0.0.0.0 ADS.HULU.COM",
+                "Ads.Hulu.Com",
+            ]:
+                self.assertTrue(matches_exclusions(rule, exclusion_regexes))
+
+            self.assertFalse(
+                matches_exclusions("0.0.0.0 NotHulu.com", exclusion_regexes)
+            )
+
 
 class TestMatchesExclusions(Base):
     def test_no_match_empty_list(self):
@@ -1011,6 +1028,18 @@ class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
         self.settings["exclusions"] = ["example.com"]
 
         data = " 1.2.3.4 example.com\n 1.2.3.4 example.org\n"
+        expected = "0.0.0.0 example.org\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+
+    def test_whitelist_is_case_insensitive(self):
+        self.settings["exclusions"] = ["sweetdiscreet.com", "PopCash.com"]
+
+        data = (
+            "0.0.0.0 tour.SweetDiscreet.com\n"
+            "0.0.0.0 popcash.com\n"
+            "0.0.0.0 example.org\n"
+        )
         expected = "0.0.0.0 example.org\n"
 
         self.assertEqual(self.remove_dups_and_excl(data), expected)
