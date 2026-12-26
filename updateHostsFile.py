@@ -631,7 +631,8 @@ def exclude_domain(domain, exclusionpattern, exclusionregexes):
         the `domain` input.
     """
 
-    exclusionregex = re.compile(exclusionpattern + re.escape(domain))
+    # Domain names are case-insensitive; rules are matched in lowercase
+    exclusionregex = re.compile(exclusionpattern + re.escape(domain.lower()))
     exclusionregexes.append(exclusionregex)
 
     return exclusionregexes
@@ -662,6 +663,9 @@ def matches_exclusions(strippedrule, exclusionregexes):
     except IndexError:
         # Example: 'example.org' instead of '0.0.0.0 example.org'
         strippeddpmain = strippedrule
+
+    # Domain names are case-insensitive
+    strippeddpmain = strippeddpmain.lower()
 
     for exclusionRegex in exclusionregexes:
         if exclusionRegex.fullmatch(strippeddpmain):
@@ -1034,7 +1038,10 @@ def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
         )
 
         for exclude in exclusions:
-            if re.search(r"(^|[\s\.])" + re.escape(exclude) + r"\s", line):
+            # Domain names are case-insensitive
+            if re.search(
+                r"(^|[\s\.])" + re.escape(exclude) + r"\s", line, re.IGNORECASE
+            ):
                 write_line = False
                 break
 
