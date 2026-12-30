@@ -1022,6 +1022,11 @@ def remove_dups_and_excl(mergefile, exclusionregexes, finalfile):
         if "::1" in line:
             continue
 
+        # The rstrip above stops at the newline, so trim the rule's
+        # trailing periods here, but leave its comment alone (gh-271)
+        rule, hash_mark, comment = line.partition("#")
+        line = rule.rstrip().rstrip(".") + " " + hash_mark + comment
+
         strippedrule = strip_rule(line)  # strip comments
         if not strippedrule or matches_exclusions(strippedrule, exclusionregexes):
             continue

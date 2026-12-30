@@ -1001,6 +1001,35 @@ class TestRemoveDupsAndExcl(BaseStdout, BaseMockDir):
         self.assertEqual(self.remove_dups_and_excl(data), expected)
         self.assertEqual(self.settings["numberofrules"], 2)
 
+    def test_trailing_periods_are_trimmed(self):
+        # See gh-271.
+        data = (
+            "0.0.0.0 example.com.\n"
+            "0.0.0.0 example.com\n"
+            "0.0.0.0 example.org. \n"
+            "0.0.0.0 example.net.\r\n"
+            "0.0.0.0 example.edu. # comment.\n"
+            "0.0.0.0 example.io # etc.\n"
+        )
+        expected = (
+            "0.0.0.0 example.com\n"
+            "0.0.0.0 example.org\n"
+            "0.0.0.0 example.net\n"
+            "0.0.0.0 example.edu # comment.\n"
+            "0.0.0.0 example.io # etc.\n"
+        )
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+        self.assertEqual(self.settings["numberofrules"], 5)
+
+    def test_trailing_periods_are_whitelisted(self):
+        self.settings["exclusions"] = ["example.com"]
+
+        data = "0.0.0.0 example.com.\n0.0.0.0 example.org.\n"
+        expected = "0.0.0.0 example.org\n"
+
+        self.assertEqual(self.remove_dups_and_excl(data), expected)
+
     def test_comments_and_blank_lines_are_kept(self):
         data = "# comment\n\n  # indented comment\n \n"
 
