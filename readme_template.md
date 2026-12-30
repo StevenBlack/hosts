@@ -528,6 +528,10 @@ The Google Chrome browser may require manually cleaning up its DNS Cache on
 `chrome://net-internals/#dns` page to thereafter see the changes in your hosts
 file. See: <https://superuser.com/questions/723703>
 
+Firefox keeps its own DNS cache too. Clear it on the `about:networking#dns`
+page. [This guide](https://dnsfresh.com/flush-dns#chrome)
+has the steps for other browsers.
+
 ### Windows
 
 Open a command prompt with administrator privileges and run this command:
